@@ -1,0 +1,140 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Pinjamin Aza</title>
+  <style>
+    :root{--card-bg: rgba(255,255,255,0.85);--muted:#444}
+    html,body{height:100%;margin:0}
+    body{
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      display:flex;align-items:flex-start;justify-content:center;
+      /* background image with colored overlay */
+      background-image: linear-gradient(rgba(11,107,93,0.45), rgba(67,233,123,0.25)), url('https://images.unsplash.com/photo-1503264116251-35a269479413?auto=format&fit=crop&w=1950&q=60');
+      background-size: cover;
+      background-position: center center;
+      background-attachment: fixed;
+      color: #222;
+      padding:40px 16px;
+    }
+    /* subtle diagonal pattern using data URI */
+    body::before{
+      content:'';position:fixed;inset:0;pointer-events:none;opacity:0.08;
+      background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.15) 0 1px, transparent 1px 8px);
+    }
+    .container{max-width:980px;width:100%;}
+    .card{background:var(--card-bg);padding:20px;border-radius:10px;box-shadow:0 6px 24px rgba(3,10,18,0.12);margin-bottom:20px}
+    h1{margin-top:0;color:#0b3b2e}
+    table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
+    th,td{padding:.75rem 1rem;border-bottom:1px solid #e0e0e0;text-align:left}
+    th{background:linear-gradient(90deg,#0b6b5d,#0d8a76);color:#fff;font-weight:600;border-bottom:2px solid #0a5549}
+    tr:hover{background:#f5f5f5}
+    tr:last-child td{border-bottom:none}
+    form{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
+    input,select,button{padding:.5rem;border-radius:6px;border:1px solid #ddd}
+    button{background:#0b6b5d;color:#fff;border:none}
+    @media(max-width:600px){
+      form{flex-direction:column}
+    }
+  </style>
+</head>
+<body>
+  <h1>Pinjamin Aza</h1>
+  <section>
+    <h2>Tambah Barang</h2>
+    <form id="addBarang">
+      <input name="nama" placeholder="Nama barang" required />
+      <input name="jumlah" type="number" min="0" placeholder="Jumlah" required />
+      <button>Tambah</button>
+    </form>
+    <h2>Daftar Barang</h2>
+    <table id="tblBarang"><thead><tr><th>ID</th><th>Nama</th><th>Jumlah</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <h2>Peminjaman</h2>
+    <form id="formPinjam">
+      <input name="nama_peminjam" placeholder="Nama peminjam" required />
+      <select name="barang_id" id="selectBarang"></select>
+      <input name="jumlah" type="number" min="1" placeholder="Jumlah" required />
+      <input name="tanggal_pinjam" type="date" required />
+      <input name="tanggal_kembali" type="date" />
+      <button>Pinjam</button>
+    </form>
+    <h3>Riwayat Peminjaman</h3>
+    <table id="tblPinjam"><thead><tr><th>ID</th><th>Peminjam</th><th>Barang</th><th>Jumlah</th><th>Tanggal Pinjam</th><th>Aksi</th></tr></thead><tbody></tbody></table>
+  </section>
+
+<script>
+async function fetchBarang(){
+  const res = await fetch('/api/barang');
+  const data = await res.json();
+  const tbody = document.querySelector('#tblBarang tbody');
+  tbody.innerHTML='';
+  const select = document.querySelector('#selectBarang');
+  select.innerHTML='';
+  data.forEach(b=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${b.id}</td><td>${b.nama}</td><td>${b.jumlah}</td>`;
+    tbody.appendChild(tr);
+    const opt = document.createElement('option');
+    opt.value = b.id; opt.textContent = `${b.nama} (${b.jumlah})`;
+    select.appendChild(opt);
+  });
+}
+
+async function fetchPinjam(){
+  const res = await fetch('/api/pinjam');
+  const data = await res.json();
+  const tbody = document.querySelector('#tblPinjam tbody');
+  tbody.innerHTML='';
+  data.forEach(p=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${p.id}</td><td>${p.nama_peminjam}</td><td>${p.barang_nama}</td><td>${p.jumlah}</td><td>${p.tanggal_pinjam}</td><td><button class="btn-delete" data-id="${p.id}">Hapus</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById('addBarang').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const form = e.target;
+  const body = { nama: form.nama.value, jumlah: Number(form.jumlah.value) };
+  await fetch('/api/barang', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  form.reset();
+  fetchBarang();
+});
+
+document.getElementById('formPinjam').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const form = e.target;
+  const body = {
+    nama_peminjam: form.nama_peminjam.value,
+    barang_id: Number(form.barang_id.value),
+    jumlah: Number(form.jumlah.value),
+    tanggal_pinjam: form.tanggal_pinjam.value,
+    tanggal_kembali: form.tanggal_kembali.value || null
+  };
+  const res = await fetch('/api/pinjam', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!res.ok) alert((await res.json()).error || 'Error');
+  form.reset();
+  fetchBarang(); fetchPinjam();
+});
+
+// initial
+fetchBarang(); fetchPinjam();
+
+// delegate delete button clicks for peminjaman
+document.querySelector('#tblPinjam tbody').addEventListener('click', async (e) => {
+  if (!e.target.classList.contains('btn-delete')) return;
+  const id = e.target.getAttribute('data-id');
+  if (!confirm('Hapus peminjaman ini?')) return;
+  const res = await fetch('/api/pinjam/' + id, { method: 'DELETE' });
+  if (!res.ok) {
+    alert('Gagal menghapus');
+  } else {
+    fetchBarang(); fetchPinjam();
+  }
+});
+</script>
+</body>
+</html>

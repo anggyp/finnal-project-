@@ -1,0 +1,25 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./data.sqlite"
+}
+
+model Barang {
+  id      Int        @id @default(autoincrement())
+  nama    String
+  jumlah  Int
+  Peminjaman Peminjaman[]
+}
+
+model Peminjaman {
+  id            Int     @id @default(autoincrement())
+  nama_peminjam String
+  barang_id     Int
+  jumlah        Int
+  tanggal_pinjam String
+  tanggal_kembali String?
+  barang        Barang  @relation(fields: [barang_id], references: [id])
+}
